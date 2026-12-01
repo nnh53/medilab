@@ -149,6 +149,13 @@ def prepare(image, output):
             "--env",
             "POSTGRES_DB=typecheck",
             "postgres:18.4",
+            # The database is thrown away, so nothing needs to survive a crash.
+            "-c",
+            "fsync=off",
+            "-c",
+            "synchronous_commit=off",
+            "-c",
+            "full_page_writes=off",
         )
         created.append(("container", postgres))
         for _ in range(60):
