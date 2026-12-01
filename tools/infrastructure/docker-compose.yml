@@ -48,6 +48,15 @@ services:
   postgres:
     restart: always
     image: docker.io/library/postgres:18
+    # MEDILAB_DB_DURABLE=off skips the writes that protect data from a crash; only for throwaway test databases.
+    command:
+      - postgres
+      - -c
+      - fsync=${MEDILAB_DB_DURABLE:-on}
+      - -c
+      - synchronous_commit=${MEDILAB_DB_DURABLE:-on}
+      - -c
+      - full_page_writes=${MEDILAB_DB_DURABLE:-on}
     environment:
       POSTGRES_USER: ${MEDILAB_DB_USER:-root}
       POSTGRES_PASSWORD: ${MEDILAB_DB_PASSWORD:-root}

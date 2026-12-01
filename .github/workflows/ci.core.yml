@@ -198,6 +198,8 @@ jobs:
     if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      MEDILAB_DB_DURABLE: "off"
     strategy:
       fail-fast: false
       matrix:
