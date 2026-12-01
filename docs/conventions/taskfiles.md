@@ -32,6 +32,7 @@ tools/
     ├── payos_webhook.py        payos:webhook
     ├── test_apps.sh            test:apps
     ├── test_shards.py          splits the Odoo test classes into shards for test:core
+    ├── test_shard_times.py     test:core:times: seconds per test class, read by test_shards.py
     ├── test_openapi.py         test:openapi comparison with the document on main
     ├── test_openapi_keys.py    test:openapi refusal of duplicate keys
     └── test_core_*.sh          test:core steps run inside a container

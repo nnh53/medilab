@@ -22,6 +22,7 @@ vars:
   TEST_RUN_DIR: /var/lib/odoo/{{.TEST_DB}}-run
   ODOO_SCRIPTS: /opt/medilab/scripts
   TEST_COVERAGE_DIR: .local/core-test-coverage
+  SHARD_TIMES: tools/scripts/test_shard_times.json
   TEST_ENV: '-v "{{.ROOT_DIR}}/{{.TEST_COVERAGE_DIR}}:/opt/medilab/test-deps:ro" -e PYTHONPATH=/opt/medilab/test-deps:/opt/python-packages -e "TEST_DB=$TEST_DB" -e "TEST_RUN_DIR=$TEST_RUN_DIR" -e "MODULES=$MODULES" -e "SHARD_NUMBERS=$SHARD_NUMBERS"'
   COVERAGE_IMAGE: docker.io/library/python:3.12-slim
   COVERAGE_DIR: "{{.COVERAGE_DIR}}"
@@ -60,9 +61,10 @@ tasks:
       - python tools/scripts/test_log.py
 
   test:taskfiles:
-    desc: "Check module selection and browser-test setup without running containers or Cypress"
+    desc: "Check module selection, the shard split and browser-test setup without running containers or Cypress"
     cmds:
       - python tools/scripts/test_taskfile_modules.py
+      - python tools/scripts/test_test_shards.py
       - python tools/scripts/test_e2e_tasks.py
       - python tools/scripts/test_e2e_readiness.py
       - python tools/scripts/test_cypress_tap.py
@@ -153,6 +155,14 @@ tasks:
       - docker run --rm -v "{{.ROOT_DIR}}/src/core/modules:/mnt/extra-addons" -v "{{.ROOT_DIR}}/tools/scripts:{{.ODOO_SCRIPTS}}:ro" -v "{{.ROOT_DIR}}/{{.COVERAGE_DIR}}:/coverage" -v "{{.ROOT_DIR}}/{{.TEST_COVERAGE_DIR}}:/opt/medilab/test-deps:ro" -e PYTHONPATH=/opt/medilab/test-deps {{.COVERAGE_IMAGE}} bash {{.ODOO_SCRIPTS}}/test_core_coverage.sh /coverage
       - sed -i 's|filename=.|&src/core/modules/|' {{.COVERAGE_REPORT}}
       - . {{.LOG}} && log_ok "Coverage report in {{.COVERAGE_REPORT}}."
+
+  test:core:times:
+    desc: "Measure the test classes again for the shard split, from a ci-core run that passed: task test:core:times RUN=<run id>"
+    preconditions:
+      - sh: '[ -n "{{.RUN}}" ]'
+        msg: "Set RUN to the id of a ci-core run that passed: task test:core:times RUN=46612386484"
+    cmds:
+      - gh run view {{.RUN}} --log | python tools/scripts/test_shard_times.py {{.SHARD_TIMES}}
 
   test:core:clean:
     internal: true
