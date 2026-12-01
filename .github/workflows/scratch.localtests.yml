@@ -1,0 +1,82 @@
+name: scratch-localtests
+
+on:
+  push:
+    branches:
+      - "task/local-tests-trial*"
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      MEDILAB_ODOO_IMAGE: medilab-odoo:ci
+      ARGS: EXCLUDE=sol_demo REUSE=true TEST_TAGS=/sol_laboratory:TestRoleGrants,/sol_laboratory:TestAdministratorRole
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.3.0
+
+      - name: Set up Task
+        uses: arduino/setup-task@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Build
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build image
+        uses: docker/build-push-action@v7
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: .
+          file: tools/dockerfiles/prod.dockerfile
+          tags: medilab-odoo:ci
+          load: true
+          cache-from: type=gha
+          provenance: false
+          sbom: false
+
+      - name: Run 1, no copy yet
+        run: |
+          start=$(date +%s)
+          task test:core $ARGS 2>&1 | grep -aE "==>|COMPLETED|ERROR|WARNING|post-tests|odoo.tests.result|Shard 1" || true
+          echo "RUN1_SECONDS $(($(date +%s) - start))"
+
+      - name: Run 2, unchanged sources
+        run: |
+          start=$(date +%s)
+          task test:core $ARGS 2>&1 | grep -aE "==>|COMPLETED|ERROR|WARNING|post-tests|odoo.tests.result|Shard 1" || true
+          echo "RUN2_SECONDS $(($(date +%s) - start))"
+
+      - name: Run 3, a test file changed
+        run: |
+          echo "# changed" >> src/core/modules/sol_laboratory/tests/test_role_grants.py
+          start=$(date +%s)
+          task test:core $ARGS 2>&1 | grep -aE "==>|COMPLETED|ERROR|WARNING|post-tests|odoo.tests.result|Shard 1" || true
+          echo "RUN3_SECONDS $(($(date +%s) - start))"
+
+      - name: Run 4, a model changed
+        run: |
+          echo "# changed" >> src/core/modules/sol_laboratory/models/system/role.py
+          start=$(date +%s)
+          task test:core $ARGS 2>&1 | grep -aE "==>|COMPLETED|ERROR|WARNING|post-tests|odoo.tests.result|Shard 1" || true
+          echo "RUN4_SECONDS $(($(date +%s) - start))"
+
+      - name: Run 5, the whole suite from the copy
+        run: |
+          start=$(date +%s)
+          task test:core EXCLUDE=sol_demo REUSE=true 2>&1 | grep -aE "==>|COMPLETED|ERROR|WARNING|post-tests|odoo.tests.result" || true
+          echo "RUN5_SECONDS $(($(date +%s) - start))"
+
+      - name: Forget the copy
+        run: |
+          task test:core:forget EXCLUDE=sol_demo
+          docker compose -f tools/infrastructure/docker-compose.yml exec -T postgres psql -U root -d postgres -Atc "SELECT datname FROM pg_database ORDER BY 1"
+          ls -la .local/core-test-runs || true
